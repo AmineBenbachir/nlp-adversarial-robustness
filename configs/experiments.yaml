@@ -1,0 +1,49 @@
+# Full experimental plan. Run with `python -m src.experiments` (see its docstring).
+# Already-finished runs/evaluations are skipped, so you can stop and resume (useful on Colab).
+#
+# What each block answers in the report (grading rubric in brackets):
+#   hparam_search -> justified hyper-parameters, chosen on the dev set     [tuning, 3 pts]
+#   runs          -> baselines (CNN, BiLSTM) vs transformers (DistilBERT,
+#                    BERT, RoBERTa) + defenses                             [baselines, 6 pts]
+#   ablations     -> (1) defense: none / augmentation / adversarial training
+#                    (2) attack granularity: char / word / sentence
+#                    (3) perturbation budget: 0.1 / 0.2 / 0.3
+#                    (4) model capacity: CNN -> LSTM -> DistilBERT -> BERT -> RoBERTa  [ablations, 8 pts]
+#   statistics    -> 3 seeds + bootstrap CI + McNemar (notebooks/analysis)  [significance, 3 pts]
+#   transfer      -> do adversarial examples fool the other models?
+
+hparam_search:               # dev accuracy, 1 seed, models not saved
+  - config: cnn.yaml
+    grid: {train.lr: [5.0e-4, 1.0e-3, 2.0e-3], model.hparams.emb_dim: [128, 300]}
+  - config: lstm.yaml
+    grid: {train.lr: [5.0e-4, 1.0e-3, 2.0e-3], model.hparams.hidden_dim: [128, 256]}
+  - config: distilbert.yaml
+    grid: {train.lr: [1.0e-5, 2.0e-5, 3.0e-5, 5.0e-5]}
+    train_size: 20000        # subset of train to keep the search cheap on Colab
+
+eval:
+  n: 500                     # test examples attacked per (model, attack)
+  similarity: true           # SBERT cosine between original and adversarial texts
+  attacks: [char, synonym]   # cheap, run everywhere
+  extra_attacks:             # expensive ones, only on the configs listed
+    attacks: [backtranslation, ta_textfooler]
+    configs: [distilbert.yaml, distilbert_advtrain.yaml]
+  budgets: [0.1, 0.2, 0.3]
+  budget_configs: [cnn.yaml, distilbert.yaml]
+
+transfer:                    # adversarial examples of each source model, tested on every target
+  attack: synonym
+  budget: 0.2
+  seed: 42
+  configs: [cnn.yaml, lstm.yaml, distilbert.yaml, bert.yaml, roberta.yaml]
+
+runs:
+  - cnn.yaml
+  - lstm.yaml
+  - distilbert.yaml
+  - bert.yaml
+  - roberta.yaml
+  - cnn_augment.yaml
+  - cnn_advtrain.yaml
+  - distilbert_augment.yaml
+  - distilbert_advtrain.yaml

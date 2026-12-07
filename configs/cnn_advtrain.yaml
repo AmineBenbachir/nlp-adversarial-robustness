@@ -1,0 +1,7 @@
+base: cnn.yaml
+name: cnn_sst2_advtrain
+defense:
+  type: adversarial
+  attack: char               # attack used to generate training adversarial examples
+  n_examples: 5000           # training examples attacked
+  max_perturb_ratio: 0.2

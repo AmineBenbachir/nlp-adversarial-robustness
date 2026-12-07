@@ -1,0 +1,7 @@
+base: distilbert.yaml
+name: bert_sst2
+model:
+  name: bert-base-uncased
+# BERT-base and RoBERTa-base are ~2x slower than DistilBERT: one seed keeps the Colab budget
+# reasonable; significance for these models is assessed with McNemar tests instead of seeds.
+seeds: [42]

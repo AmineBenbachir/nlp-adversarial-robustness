@@ -1,0 +1,8 @@
+base: cnn.yaml
+name: cnn_sst2_augment
+defense:
+  type: augment
+  method: mixed              # char | synonym | mixed | backtranslation
+  n_aug: 1                   # perturbed copies per selected example
+  p: 0.15                    # fraction of words perturbed
+  max_examples: 20000        # augment a subset of the training set

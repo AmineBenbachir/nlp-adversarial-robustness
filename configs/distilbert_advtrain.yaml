@@ -1,0 +1,7 @@
+base: distilbert.yaml
+name: distilbert_sst2_advtrain
+defense:
+  type: adversarial
+  attack: char
+  n_examples: 2000
+  max_perturb_ratio: 0.2

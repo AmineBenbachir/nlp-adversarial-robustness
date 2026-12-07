@@ -1,0 +1,17 @@
+# Core (versions tested together; Python 3.11-3.13)
+torch==2.15.0
+transformers==5.26.0
+datasets==5.2.0
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+scikit-learn==1.9.1
+nltk==3.10.4
+lemminflect==0.2.3
+PyYAML==6.0.3
+tqdm==4.70.1
+gradio==6.33.0
+sentencepiece==0.1.95   # MarianMT tokenizer (back-translation attack/augmentation)
+huggingface_hub==2.6.0
+pytest==9.1.1
+matplotlib==3.11.2

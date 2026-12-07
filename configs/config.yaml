@@ -1,0 +1,34 @@
+# Default configuration. Every other config inherits from this file via `base: config.yaml`
+# and only overrides what changes. Any key can also be overridden from the command line:
+#   python -m src.training --config configs/cnn.yaml --set train.lr=5e-4
+
+name: default
+seeds: [42, 43, 44]          # 3 seeds -> mean, std and 95% CI in the report
+device: auto                 # auto | cpu | cuda
+output_dir: models/checkpoints
+
+data:
+  dataset: sst2              # sst2 | ag_news (run data/scripts/download_data.py first)
+  train_size: null           # null = full train set; an int subsamples (fast experiments)
+  dev_size: null
+
+model:
+  type: cnn                  # cnn | lstm | transformer
+  max_len: 64                # SST-2 sentences: ~19 words on average, max ~55
+  vocab_size: 20000          # cnn/lstm only
+  min_freq: 2
+  hparams: {}
+
+train:
+  epochs: 10
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 0.0
+  warmup_ratio: 0.0
+  label_smoothing: 0.0
+  max_grad_norm: 1.0
+  patience: 3                # early stopping on dev accuracy
+  fp16: false
+
+defense:
+  type: none                 # none | augment | adversarial

@@ -1,0 +1,10 @@
+.git
+__pycache__
+*.pyc
+data/raw
+data/processed
+notebooks
+results
+report
+*.ipynb_checkpoints
+models/checkpoints/*/eval

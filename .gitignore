@@ -1,0 +1,28 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Trained runs: everything ignored except the small demo models (< 20 MB each), which are
+# committed so that the demo and the Docker image work right after `git clone`.
+# Transformer runs (> 100 MB, GitHub limit) go to the Hugging Face Hub: see src/hub.py.
+models/checkpoints/*
+!models/checkpoints/.gitkeep
+!models/checkpoints/cnn_sst2_seed42/
+!models/checkpoints/lstm_sst2_seed42/
+models/checkpoints/hparam_search/
+
+# LaTeX build files
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/*.fdb_latexmk
+report/*.fls
+report/*.synctex.gz

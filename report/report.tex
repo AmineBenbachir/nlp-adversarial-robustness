@@ -1,0 +1,250 @@
+% =====================================================================================
+% Technical report skeleton. Compile on Overleaf (upload report.tex + references.bib, and the
+% PNG files of results/ into a folder figures/) or locally: latexmk -pdf report.tex.
+% Then put the final PDF at the repository root as report.pdf (required by the brief).
+%
+% Requirements from the project brief (do not delete this checklist before the end):
+%   [ ] 5 to 10 pages, excluding references and appendices
+%   [ ] Abstract 150-200 words
+%   [ ] Related work: at least 10 papers (references.bib has 23: cite those you actually discuss)
+%   [ ] Experiments: baselines, at least 3 ablations, statistical significance
+%   [ ] Error analysis: at least 2 pages, 100+ categorised errors, quantitative + qualitative
+%   [ ] Discussion: insights, limitations, ETHICAL considerations
+%   [ ] Conclusion and future work
+% Every \todo{...} (red text) must be gone in the final version.
+% =====================================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[numbers,sort&compress]{natbib}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+% Figures come from results/ (produced by notebooks/analysis.ipynb). Locally they are read from
+% ../results; on Overleaf, upload the PNG files into a folder named figures/.
+% A placeholder box is shown while a figure does not exist yet.
+\newcommand{\resultfig}[2]{%
+  \IfFileExists{figures/#1}{\includegraphics[width=#2]{figures/#1}}{%
+  \IfFileExists{../results/#1}{\includegraphics[width=#2]{../results/#1}}%
+  {\fbox{\parbox{#2}{\centering\vspace{2em}\todo{run notebooks/analysis.ipynb to create results/#1}\vspace{2em}}}}}}
+
+\title{Adversarial Robustness of Text Classifiers:\\
+A Benchmark of Attacks and Defenses on SST-2}
+\author{\todo{Your name} \\ \todo{School / course, date} \\
+\small Code: \url{https://github.com/<your-username>/nlp-adversarial-robustness}}
+\date{}
+
+\begin{document}
+\maketitle
+
+% -------------------------------------------------------------------------------------
+\begin{abstract}
+\todo{150--200 words. One sentence each: (1) problem: classifiers are fooled by
+meaning-preserving perturbations; (2) what you did: 5 architectures, 3 attack granularities,
+2 defenses, SST-2; (3) how you evaluated: adversarial accuracy, attack success rate,
+3 seeds, McNemar; (4--5) your two or three main numerical findings; (6) one-sentence
+take-away. Write it LAST.}
+\end{abstract}
+
+% -------------------------------------------------------------------------------------
+\section{Introduction}
+% ~0.75 page. Problem statement, motivation, research questions, contributions.
+\todo{Problem statement and motivation: why robustness matters (content moderation, spam,
+review analysis: an adversary has an incentive to evade the model).}
+
+\noindent We study four research questions:
+\begin{enumerate}
+  \item[RQ1] Are larger pre-trained models more robust than CNN/LSTM baselines?
+  \item[RQ2] Which attack granularity (character, word, sentence) hurts each architecture most?
+  \item[RQ3] Do augmentation and adversarial training improve robustness, and at what cost in clean accuracy?
+  \item[RQ4] Do adversarial examples transfer from one model to another?
+\end{enumerate}
+\todo{Contributions in 3 bullet points (benchmark, from-scratch attacks with meaning constraints,
+analysis of 100+ errors).}
+
+% -------------------------------------------------------------------------------------
+\section{Related Work}
+% ~1 page, >= 10 papers, organised by theme (not a list of summaries).
+\paragraph{Text classifiers.} \todo{CNN \citep{kim2014cnn}, LSTM \citep{hochreiter1997lstm},
+pre-trained transformers \citep{devlin2019bert,sanh2019distilbert,liu2019roberta}; SST \citep{socher2013sst}.}
+
+\paragraph{Adversarial attacks on text.} \todo{Origin \citep{goodfellow2015explaining};
+character level \citep{gao2018deepwordbug,ebrahimi2018hotflip}; word level
+\citep{alzantot2018generating,ren2019pwws,jin2020textfooler,garg2020bae}; sentence level
+\citep{iyyer2018scpn}; tooling and validity of adversarial examples
+\citep{morris2020textattack,morris2020reevaluating}.}
+
+\paragraph{Defenses.} \todo{Adversarial training \citep{goodfellow2015explaining},
+certified robustness \citep{jia2019certified}, robust word recognition \citep{pruthi2019misspellings},
+back-translation augmentation \citep{sennrich2016backtranslation}.}
+
+\todo{Last paragraph: the gap your project addresses (one benchmark comparing 5 architectures
+$\times$ 3 granularities $\times$ 2 defenses with significance tests).}
+
+% -------------------------------------------------------------------------------------
+\section{Methodology}
+% ~1.5 pages. Enough detail to REPLICATE (graded: methodology 5 pts).
+\subsection{Dataset and preprocessing}
+\todo{SST-2 splits table (train 63,981 / dev 3,368 / test 872 = official validation set),
+class balance, lengths and OOV rate from notebooks/exploration.ipynb; preprocessing.}
+
+\subsection{Models}
+\todo{TextCNN, BiLSTM, DistilBERT, BERT-base, RoBERTa-base: one or two sentences each + parameter
+counts (from metrics.json). The shared predict\_proba interface makes all attacks black-box.}
+
+\subsection{Attacks}
+\todo{Threat model: black-box, score-based, budget = max fraction of words changed.
+Greedy search: word importance by deletion, then substitution until the prediction flips.
+Character attack (keyboard typos), synonym attack (WordNet, same POS in context, inflection
+matched, 2 most frequent senses \citep{miller1995wordnet}), back-translation paraphrases
+(en$\to$fr/de$\to$en, OPUS-MT \citep{tiedemann2020opusmt}). Reference recipes from TextAttack
+\citep{morris2020textattack}: TextFooler.}
+
+\subsection{Defenses}
+\todo{Random perturbation augmentation (20k sentences, 15\% of words); adversarial training
+(attack 2k--5k training sentences with the trained model, retrain from scratch on train $\cup$
+adversarial examples).}
+
+\subsection{Training procedure and hyper-parameters}
+\todo{Optimiser, learning rates, epochs, batch size, early stopping on dev accuracy, seeds 42/43/44,
+GPU used, training times. Justify the chosen values with Table~\ref{tab:hparam}.}
+
+\begin{table}[h]
+\centering\small
+\caption{Hyper-parameter search on the dev set (results/hparam\_search.csv).}
+\label{tab:hparam}
+\begin{tabular}{llc}
+\toprule
+Model & Setting & Dev accuracy \\
+\midrule
+\todo{fill} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation metrics}
+\todo{Clean accuracy and macro-F1; adversarial accuracy; attack success rate; perturbation rate;
+queries; semantic similarity (SBERT cosine \citep{reimers2019sbert}). Statistics: mean $\pm$ std over
+3 seeds, bootstrap 95\% CI, McNemar test \citep{dietterich1998tests}. Say WHY each metric.}
+
+% -------------------------------------------------------------------------------------
+\section{Experiments}
+% ~2 pages. Graded: baselines 6, ablations 8, tuning 3, significance 3.
+\subsection{Experimental setup}
+\todo{500 attacked test sentences per (model, attack), budget 0.2 unless stated, 3 seeds
+(1 for BERT/RoBERTa, McNemar instead), hardware.}
+
+\subsection{Main results and baseline comparison}
+\begin{table}[h]
+\centering\small
+\caption{Clean and adversarial accuracy (\%, mean $\pm$ std over seeds, budget 0.2).}
+\label{tab:main}
+\begin{tabular}{llccccc}
+\toprule
+Model & Defense & Clean & Char & Synonym & Back-transl. & TextFooler \\
+\midrule
+CNN & none & \todo{} & & & -- & -- \\
+BiLSTM & none & & & & -- & -- \\
+DistilBERT & none & & & & & \\
+BERT & none & & & & -- & -- \\
+RoBERTa & none & & & & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+\todo{Answer RQ1 with numbers.}
+
+\subsection{Ablation 1: defenses}
+\todo{none vs augmentation vs adversarial training, for CNN and DistilBERT; clean accuracy cost (RQ3);
+McNemar p-values.}
+
+\subsection{Ablation 2: attack granularity}
+\todo{char vs word vs sentence (RQ2).}
+
+\subsection{Ablation 3: perturbation budget}
+\begin{figure}[h]
+\centering
+\resultfig{fig_budget.png}{0.6\linewidth}
+\caption{Adversarial accuracy as a function of the perturbation budget.}
+\label{fig:budget}
+\end{figure}
+\todo{Comment Figure~\ref{fig:budget}.}
+
+\subsection{Ablation 4: model capacity and the accuracy/robustness trade-off}
+\begin{figure}[h]
+\centering
+\resultfig{fig_tradeoff.png}{0.6\linewidth}
+\caption{Clean vs adversarial accuracy for every model and defense.}
+\label{fig:tradeoff}
+\end{figure}
+\todo{Comment Figure~\ref{fig:tradeoff}.}
+
+\subsection{Transferability}
+\todo{Transfer matrix (results/transfer\_synonym.csv) and answer to RQ4.}
+
+\subsection{Statistical significance}
+\todo{Table of McNemar tests (notebooks/analysis.ipynb, section 5); which differences are significant
+at $p<0.05$, which are not.}
+
+% -------------------------------------------------------------------------------------
+\section{Error Analysis}
+% >= 2 pages. Graded: quantitative 5, qualitative 5, insights 5.
+\subsection{Errors on clean inputs}
+\todo{Number of clean errors of the best model, categories (negation, contrast, sarcasm, world
+knowledge, rare words, label noise) with counts and percentages; confidence distribution.}
+
+\subsection{Successful attacks}
+\todo{120 hand-labelled successful attacks: table of categories (typo on sentiment word, synonym
+preserving meaning, synonym changing meaning = invalid adversarial example, neutral word changed,
+paraphrase). Breakdown by part of speech of the changed word and number of changes.}
+
+\begin{table}[h]
+\centering\small
+\caption{Categories of 120 hand-checked successful attacks (\todo{model}).}
+\label{tab:errors}
+\begin{tabular}{lrr}
+\toprule
+Category & Count & \% \\
+\midrule
+\todo{fill} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Qualitative examples}
+\todo{4 to 6 representative examples (original $\to$ adversarial, prediction before/after) with a
+sentence of explanation each.}
+
+\subsection{Failure modes}
+\todo{What patterns emerged, why the models fail, and how to fix each failure mode.}
+
+% -------------------------------------------------------------------------------------
+\section{Discussion}
+\todo{Insights (link back to RQ1--RQ4).}
+
+\paragraph{Limitations.} \todo{WordNet sense errors; greedy search (not optimal); English only;
+one dataset; 1 seed for BERT/RoBERTa; automatic semantic-similarity metric is imperfect.}
+
+\paragraph{Ethical considerations.} \todo{Dual use: attack code can help evade moderation; we use
+public benchmarks and black-box attacks already published; robustness evaluation should be part of
+deployment; environmental cost of the GPU hours; use of AI coding assistants in this project.}
+
+% -------------------------------------------------------------------------------------
+\section{Conclusion and Future Work}
+\todo{3--4 sentences of conclusion. Future work: certified defenses \citep{jia2019certified},
+spelling-correction front end \citep{pruthi2019misspellings}, larger models, other tasks.}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\section{Reproducibility}
+\todo{Commands to reproduce every table (see README), versions in requirements.txt, seeds.}
+
+\end{document}

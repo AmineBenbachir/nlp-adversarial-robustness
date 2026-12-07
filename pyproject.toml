@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 120          # PEP 8 allows teams to raise the 79-char limit; 120 is common for ML code
+target-version = "py311"
+
+[tool.ruff.lint]
+# pycodestyle (PEP 8), pyflakes, isort, naming, bugbear, pyupgrade, docstrings present (pydocstyle D1)
+select = ["E", "F", "W", "I", "N", "B", "UP", "D1"]
+ignore = ["D105", "D107"]   # __init__ / magic methods are documented in the class docstring
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/*" = ["E402", "D1"]

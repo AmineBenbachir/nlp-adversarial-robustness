@@ -1,0 +1,8 @@
+base: distilbert.yaml
+name: distilbert_sst2_augment
+defense:
+  type: augment
+  method: mixed
+  n_aug: 1
+  p: 0.15
+  max_examples: 20000

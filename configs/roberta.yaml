@@ -1,0 +1,5 @@
+base: distilbert.yaml
+name: roberta_sst2
+model:
+  name: roberta-base
+seeds: [42]                  # see bert.yaml

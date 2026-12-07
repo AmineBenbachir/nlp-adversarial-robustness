@@ -1,0 +1,13 @@
+base: config.yaml
+name: distilbert_sst2
+model:
+  type: transformer
+  name: distilbert-base-uncased
+train:
+  epochs: 3
+  batch_size: 32
+  lr: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  patience: 2
+  fp16: true

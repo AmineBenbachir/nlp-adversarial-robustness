@@ -1,0 +1,5 @@
+# Optional: published attack recipes (TextFooler, DeepWordBug, PWWS, BAE) and semantic similarity.
+# Heavy (pulls flair, tensorflow_hub for TextFooler's Universal Sentence Encoder); install on Colab.
+textattack==0.3.11
+tensorflow_hub
+sentence-transformers
