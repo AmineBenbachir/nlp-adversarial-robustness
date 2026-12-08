@@ -39,7 +39,7 @@ Trained CNN and BiLSTM models are included in `models/checkpoints/`, so the demo
 python -m src.hub download --repo <hf-username>/distilbert-sst2-robustness --run distilbert_sst2_seed42
 ```
 
-On Colab, open `notebooks/01_run_on_colab.ipynb`. It installs everything except torch, which is preinstalled, and saves checkpoints to Google Drive.
+On Colab, open `notebooks/01_run_on_colab.ipynb`. It keeps Colab's preinstalled packages and only adds the missing ones (`requirements-colab.txt`), then saves checkpoints to Google Drive.
 
 ## Dataset
 
@@ -209,7 +209,7 @@ project/
 ├── report/                      # LaTeX source of the report (report.tex, references.bib)
 ├── app.py
 ├── Dockerfile
-├── requirements.txt             # + requirements-attack.txt (TextAttack, SBERT)
+├── requirements.txt             # + requirements-attack.txt (TextAttack, SBERT), requirements-colab.txt
 ├── pyproject.toml               # ruff (PEP 8, docstrings) configuration
 ├── README.md
 └── report.pdf

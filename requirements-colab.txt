@@ -1,0 +1,8 @@
+# Google Colab: torch, transformers, datasets, numpy, pandas, scipy, scikit-learn, nltk, PyYAML,
+# matplotlib, sentencepiece, huggingface_hub, gradio and pytest are preinstalled. Installing the
+# pinned versions of requirements.txt on top of them breaks other preinstalled packages, so on
+# Colab only the missing packages are added (code tested with transformers 4.57 and 5.26).
+lemminflect==0.2.3
+textattack==0.3.11
+tensorflow_hub
+sentence-transformers
