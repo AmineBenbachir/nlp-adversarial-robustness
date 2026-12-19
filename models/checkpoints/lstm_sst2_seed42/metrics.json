@@ -1,0 +1,88 @@
+{
+  "name": "lstm_sst2",
+  "seed": 42,
+  "model": "lstm",
+  "defense": "none",
+  "dev_accuracy": 0.9207244655581948,
+  "test": {
+    "accuracy": 0.8142201834862385,
+    "macro_f1": 0.8141224025768964,
+    "confusion_matrix": [
+      [
+        345,
+        83
+      ],
+      [
+        79,
+        365
+      ]
+    ]
+  },
+  "train_size": 63981,
+  "num_parameters": 1969666,
+  "size_mb": 7.51,
+  "train_seconds": 105.0,
+  "inference_ms_per_example": 0.07,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.4402394919395447,
+      "dev_acc": 0.8654988123515439,
+      "seconds": 9.8
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.22173533441126347,
+      "dev_acc": 0.8969714964370546,
+      "seconds": 10.7
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.14297337413951755,
+      "dev_acc": 0.9067695961995249,
+      "seconds": 10.8
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.10156221395358443,
+      "dev_acc": 0.911520190023753,
+      "seconds": 10.7
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.07146337285451591,
+      "dev_acc": 0.9153800475059383,
+      "seconds": 9.7
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.05073718815622851,
+      "dev_acc": 0.9147862232779097,
+      "seconds": 10.9
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.03747901590354741,
+      "dev_acc": 0.9204275534441805,
+      "seconds": 10.7
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.026777581715607086,
+      "dev_acc": 0.9177553444180523,
+      "seconds": 10.7
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.020080734108109028,
+      "dev_acc": 0.9207244655581948,
+      "seconds": 9.8
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.014867071002547163,
+      "dev_acc": 0.919833729216152,
+      "seconds": 10.7
+    }
+  ]
+}

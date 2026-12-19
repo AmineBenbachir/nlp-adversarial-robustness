@@ -1,0 +1,37 @@
+name: cnn_sst2
+seeds:
+- 42
+- 43
+- 44
+device: auto
+output_dir: models/checkpoints
+data:
+  dataset: sst2
+  train_size: null
+  dev_size: null
+model:
+  type: cnn
+  max_len: 64
+  vocab_size: 20000
+  min_freq: 2
+  hparams:
+    emb_dim: 128
+    num_filters: 100
+    kernel_sizes:
+    - 3
+    - 4
+    - 5
+    dropout: 0.5
+train:
+  epochs: 10
+  batch_size: 64
+  lr: 0.002
+  weight_decay: 0.0
+  warmup_ratio: 0.0
+  label_smoothing: 0.0
+  max_grad_norm: 1.0
+  patience: 3
+  fp16: false
+defense:
+  type: none
+seed: 42

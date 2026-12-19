@@ -1,0 +1,15 @@
+{
+  "kind": "lstm",
+  "num_classes": 2,
+  "max_len": 64,
+  "hparams": {
+    "emb_dim": 128,
+    "hidden_dim": 128,
+    "num_layers": 1,
+    "dropout": 0.3
+  },
+  "label_names": [
+    "negative",
+    "positive"
+  ]
+}

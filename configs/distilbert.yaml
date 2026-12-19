@@ -6,7 +6,7 @@ model:
 train:
   epochs: 3
   batch_size: 32
-  lr: 2.0e-5
+  lr: 5.0e-5
   weight_decay: 0.01
   warmup_ratio: 0.1
   patience: 2

@@ -5,3 +5,5 @@ model:
 # BERT-base and RoBERTa-base are ~2x slower than DistilBERT: one seed keeps the Colab budget
 # reasonable; significance for these models is assessed with McNemar tests instead of seeds.
 seeds: [42]
+train:
+  lr: 2.0e-5

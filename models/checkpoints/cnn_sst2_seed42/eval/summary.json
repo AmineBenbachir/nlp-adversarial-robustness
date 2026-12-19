@@ -1,0 +1,98 @@
+{
+  "char@0.1": {
+    "n_examples": 500,
+    "clean_accuracy": 0.798,
+    "adversarial_accuracy": 0.426,
+    "adversarial_accuracy_ci95": [
+      0.384,
+      0.47
+    ],
+    "attack_success_rate": 0.46616541353383456,
+    "avg_perturbation_rate": 0.08420890624303208,
+    "avg_changed_words": 1.6021505376344085,
+    "avg_queries": 43.02756892230576,
+    "seconds": 4.4,
+    "max_perturb_ratio": 0.1,
+    "semantic_similarity": 0.8564237952232361
+  },
+  "synonym@0.1": {
+    "n_examples": 500,
+    "clean_accuracy": 0.798,
+    "adversarial_accuracy": 0.498,
+    "adversarial_accuracy_ci95": [
+      0.456,
+      0.542
+    ],
+    "attack_success_rate": 0.37593984962406013,
+    "avg_perturbation_rate": 0.0871356524661543,
+    "avg_changed_words": 1.66,
+    "avg_queries": 17.98997493734336,
+    "seconds": 9.3,
+    "max_perturb_ratio": 0.1,
+    "semantic_similarity": 0.9005162715911865
+  },
+  "char@0.2": {
+    "n_examples": 500,
+    "clean_accuracy": 0.798,
+    "adversarial_accuracy": 0.234,
+    "adversarial_accuracy_ci95": [
+      0.2,
+      0.274
+    ],
+    "attack_success_rate": 0.706766917293233,
+    "avg_perturbation_rate": 0.1232917278200897,
+    "avg_changed_words": 2.3333333333333335,
+    "avg_queries": 56.41102756892231,
+    "seconds": 3.9,
+    "max_perturb_ratio": 0.2,
+    "semantic_similarity": 0.7979878187179565
+  },
+  "synonym@0.2": {
+    "n_examples": 500,
+    "clean_accuracy": 0.798,
+    "adversarial_accuracy": 0.37,
+    "adversarial_accuracy_ci95": [
+      0.32995,
+      0.412
+    ],
+    "attack_success_rate": 0.5363408521303258,
+    "avg_perturbation_rate": 0.11603733373006972,
+    "avg_changed_words": 2.4018691588785046,
+    "avg_queries": 20.776942355889723,
+    "seconds": 4.4,
+    "max_perturb_ratio": 0.2,
+    "semantic_similarity": 0.876127302646637
+  },
+  "char@0.3": {
+    "n_examples": 500,
+    "clean_accuracy": 0.798,
+    "adversarial_accuracy": 0.154,
+    "adversarial_accuracy_ci95": [
+      0.122,
+      0.186
+    ],
+    "attack_success_rate": 0.8070175438596491,
+    "avg_perturbation_rate": 0.14789198566208023,
+    "avg_changed_words": 2.6614906832298137,
+    "avg_queries": 62.87719298245614,
+    "seconds": 4.3,
+    "max_perturb_ratio": 0.3,
+    "semantic_similarity": 0.7669192552566528
+  },
+  "synonym@0.3": {
+    "n_examples": 500,
+    "clean_accuracy": 0.798,
+    "adversarial_accuracy": 0.324,
+    "adversarial_accuracy_ci95": [
+      0.286,
+      0.366
+    ],
+    "attack_success_rate": 0.5939849624060151,
+    "avg_perturbation_rate": 0.13568829440139463,
+    "avg_changed_words": 2.6413502109704643,
+    "avg_queries": 21.44611528822055,
+    "seconds": 4.4,
+    "max_perturb_ratio": 0.3,
+    "semantic_similarity": 0.8549817204475403
+  }
+}

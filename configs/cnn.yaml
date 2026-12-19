@@ -3,3 +3,5 @@ name: cnn_sst2
 model:
   type: cnn
   hparams: {emb_dim: 128, num_filters: 100, kernel_sizes: [3, 4, 5], dropout: 0.5}
+train:
+  lr: 2.0e-3
