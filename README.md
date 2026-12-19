@@ -135,17 +135,27 @@ python -m src.evaluation --run models/checkpoints/distilbert_sst2_seed42 --attac
 3. **Perturbation budget:** 10 / 20 / 30 % of the words.
 4. **Architecture/capacity:** CNN → LSTM → DistilBERT → BERT → RoBERTa (with the clean accuracy / robustness trade-off).
 
-**Results:** *(to fill in from `results/summary.csv`, produced by `python -m src.experiments --aggregate-only`)*
+**Results** (SST-2 test set, 500 attacked sentences, word budget 20 %; mean over 3 seeds, 1 seed for BERT and RoBERTa; full table in `results/summary.csv`):
 
-| Model | Defense | Clean acc. | Adv. acc. (char) | Adv. acc. (synonym) | Adv. acc. (back-transl.) |
-|---|---|---|---|---|---|
-| CNN | none | | | | |
-| BiLSTM | none | | | | |
-| DistilBERT | none | | | | |
-| BERT | none | | | | |
-| RoBERTa | none | | | | |
-| DistilBERT | augmentation | | | | |
-| DistilBERT | adversarial training | | | | |
+| Model | Defense | Clean acc. | Adv. acc. (char) | Adv. acc. (synonym) | Adv. acc. (TextFooler) | Adv. acc. (back-transl.) |
+|---|---|---|---|---|---|---|
+| CNN | none | 81.1 % | 24.5 % | 36.3 % | | |
+| CNN | augmentation | 80.2 % | 23.3 % | 40.3 % | | |
+| CNN | adversarial training | 81.4 % | 27.2 % | 37.9 % | | |
+| BiLSTM | none | 81.9 % | 27.7 % | 37.1 % | | |
+| DistilBERT | none | 90.6 % | 18.1 % | 54.9 % | 4.1 % | 89.1 % |
+| DistilBERT | augmentation | 90.1 % | 22.5 % | 57.2 % | | |
+| DistilBERT | adversarial training | 91.4 % | 19.2 % (± 7.8) | 56.2 % | 4.3 % | 90.8 % |
+| BERT-base | none | 92.6 % | 18.4 % | 59.2 % | | |
+| RoBERTa-base | none | **93.8 %** | 21.8 % | **62.0 %** | | |
+
+**Key findings:**
+
+- **Accuracy is not robustness.** Typos bring every model below 28 %. The three transformers (18 to 22 %) are *less* robust to typos than the CNN and BiLSTM trained from scratch (24 to 28 %), because a typo breaks the subword tokenization. Against synonyms, robustness grows with pre-training and size (DistilBERT 54.9 → BERT 59.2 → RoBERTa 62.0 %; RoBERTa vs DistilBERT, McNemar p < 0.001).
+- **Defenses help a little, on the attack they were trained for.** Augmentation improves DistilBERT under typos (+4.4 pts, p = 0.002); adversarial training improves the CNN under typos (+2.7 pts, p = 0.03) but is unstable for DistilBERT across seeds.
+- **Many "successful" attacks are not valid.** Hand-labelling 120 successful attacks shows that 51 % change the meaning (89 % for TextFooler, despite its 95 % success rate). Attack success rates alone overstate fragility.
+- **Attacks transfer between similar models:** 43 to 56 % between transformers, 37 to 46 % between CNN and BiLSTM, but only 7 to 15 % from the small models to the transformers.
+- **Clean errors:** among 81 DistilBERT errors, negation and contrast account for 44 %; the 10 label-noise cases all have confidence > 0.95.
 
 All tables and figures of the report are produced by `notebooks/analysis.ipynb`. The error analysis (`src/error_analysis.py`) pre-categorizes errors automatically (negation, contrast, part of speech of the changed word, number of changes); 120 successful attacks are then checked by hand. Full discussion in [`report.pdf`](report.pdf).
 
