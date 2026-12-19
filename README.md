@@ -23,21 +23,17 @@ Hyper-parameters are chosen on the dev set. Results are averaged over 3 seeds (1
 **Setup:**
 
 ```bash
-git clone <your-repo>
+git clone https://github.com/AmineBenbachir/nlp-adversarial-robustness.git
 cd nlp-adversarial-robustness
 pip install -r requirements.txt
 pip install -r requirements-attack.txt        # optional: TextAttack recipes + semantic similarity
 python -m nltk.downloader wordnet averaged_perceptron_tagger_eng stopwords omw-1.4
 python data/scripts/download_data.py --dataset sst2
-pytest -q                                     # 21 unit tests, < 30 s, no GPU needed
+pytest -q                                     # 21 unit tests, about 1 min, no GPU needed
 ruff check .                                  # PEP 8 + docstring checks (config in pyproject.toml)
 ```
 
-Trained CNN and BiLSTM models are included in `models/checkpoints/`, so the demo works right after cloning. Transformer models are too large for GitHub; download them from the Hugging Face Hub:
-
-```bash
-python -m src.hub download --repo <hf-username>/distilbert-sst2-robustness --run distilbert_sst2_seed42
-```
+Trained CNN and BiLSTM models are included in `models/checkpoints/`, so the demo works right after cloning. Transformer checkpoints (250 to 500 MB) are too large for GitHub: retrain one with `python -m src.training --config configs/distilbert.yaml` (about 6 min per seed on a Colab T4), or share it through the Hugging Face Hub with `src/hub.py` (`upload` / `download`).
 
 On Colab, open `notebooks/01_run_on_colab.ipynb`. It keeps Colab's preinstalled packages and only adds the missing ones (`requirements-colab.txt`), then saves checkpoints to Google Drive.
 
