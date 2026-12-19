@@ -1,20 +1,9 @@
 % =====================================================================================
-% Technical report skeleton. Compile on Overleaf (upload report.tex + references.bib, and the
-% PNG files of results/ into a folder figures/) or locally: latexmk -pdf report.tex.
-% Then put the final PDF at the repository root as report.pdf (required by the brief).
-%
-% Requirements from the project brief (do not delete this checklist before the end):
-%   [ ] 5 to 10 pages, excluding references and appendices
-%   [ ] Abstract 150-200 words
-%   [ ] Related work: at least 10 papers (references.bib has 23: cite those you actually discuss)
-%   [ ] Experiments: baselines, at least 3 ablations, statistical significance
-%   [ ] Error analysis: at least 2 pages, 100+ categorised errors, quantitative + qualitative
-%   [ ] Discussion: insights, limitations, ETHICAL considerations
-%   [ ] Conclusion and future work
-% Every \todo{...} (red text) must be gone in the final version.
+% Technical report. Compile on Overleaf (upload report.tex, references.bib and a folder
+% figures/ with the PNG files of results/) or locally from report/: latexmk -pdf report.tex
 % =====================================================================================
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=2.5cm]{geometry}
+\usepackage[margin=2.0cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -23,22 +12,24 @@
 \usepackage{graphicx}
 \usepackage{amsmath}
 \usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
 \usepackage[hidelinks]{hyperref}
 \usepackage[numbers,sort&compress]{natbib}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.2em}
 
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 % Figures come from results/ (produced by notebooks/analysis.ipynb). Locally they are read from
 % ../results; on Overleaf, upload the PNG files into a folder named figures/.
-% A placeholder box is shown while a figure does not exist yet.
 \newcommand{\resultfig}[2]{%
   \IfFileExists{figures/#1}{\includegraphics[width=#2]{figures/#1}}{%
-  \IfFileExists{../results/#1}{\includegraphics[width=#2]{../results/#1}}%
-  {\fbox{\parbox{#2}{\centering\vspace{2em}\todo{run notebooks/analysis.ipynb to create results/#1}\vspace{2em}}}}}}
+  \includegraphics[width=#2]{../results/#1}}}
+\newcommand{\pp}{\,pts}
 
 \title{Adversarial Robustness of Text Classifiers:\\
 A Benchmark of Attacks and Defenses on SST-2}
-\author{\todo{Your name} \\ \todo{School / course, date} \\
-\small Code: \url{https://github.com/<your-username>/nlp-adversarial-robustness}}
+\author{Amine Benbachir \\ ESSEC Business School, Natural Language Processing (B.~Dallard), December 2026 \\
+\small Code: \url{https://github.com/AmineBenbachir/nlp-adversarial-robustness}}
 \date{}
 
 \begin{document}
@@ -46,205 +37,609 @@ A Benchmark of Attacks and Defenses on SST-2}
 
 % -------------------------------------------------------------------------------------
 \begin{abstract}
-\todo{150--200 words. One sentence each: (1) problem: classifiers are fooled by
-meaning-preserving perturbations; (2) what you did: 5 architectures, 3 attack granularities,
-2 defenses, SST-2; (3) how you evaluated: adversarial accuracy, attack success rate,
-3 seeds, McNemar; (4--5) your two or three main numerical findings; (6) one-sentence
-take-away. Write it LAST.}
+Text classifiers reach high accuracy on benchmarks, yet small perturbations that leave the meaning
+unchanged for a human reader can flip their predictions. We benchmark the adversarial robustness of
+five architectures (TextCNN, BiLSTM, DistilBERT, BERT-base, RoBERTa-base) on binary sentiment
+classification (SST-2) against attacks at three granularities: keyboard typos, WordNet synonym
+substitutions constrained by part of speech, and back-translation paraphrases, plus the TextFooler
+reference attack. We evaluate two defenses, random-perturbation augmentation and adversarial training,
+and report clean and adversarial accuracy, attack success rate, perturbation rate and semantic
+similarity over three seeds, with McNemar tests for the key comparisons. Typos are the most damaging
+attack: with at most 20\% of the words changed, every model falls below 28\% accuracy, and the
+pre-trained transformers (18--22\%) are less robust than the models trained from scratch. Against
+synonyms, robustness grows with pre-training and size (54.9\% for DistilBERT, 62.0\% for RoBERTa).
+Defenses bring small gains, limited to the attack they were trained on. A manual analysis of 201
+errors shows that 51\% of the ``successful'' attacks actually change the meaning, so raw attack
+success rates overstate fragility, and that clean errors concentrate on negation and contrast.
 \end{abstract}
 
 % -------------------------------------------------------------------------------------
 \section{Introduction}
-% ~0.75 page. Problem statement, motivation, research questions, contributions.
-\todo{Problem statement and motivation: why robustness matters (content moderation, spam,
-review analysis: an adversary has an incentive to evade the model).}
+Sentiment and content classifiers are deployed where users have an incentive to fool them: spam and
+toxicity filters, review moderation, brand monitoring. An adversary does not need access to the model.
+Writing ``terible'' instead of ``terrible'' or replacing a word by a synonym is often enough to flip a
+prediction while a human still reads the same message \citep{gao2018deepwordbug,jin2020textfooler}.
+High accuracy on a clean test set therefore says little about how a model behaves under such
+perturbations, and robustness has to be measured separately.
 
-\noindent We study four research questions:
-\begin{enumerate}
-  \item[RQ1] Are larger pre-trained models more robust than CNN/LSTM baselines?
-  \item[RQ2] Which attack granularity (character, word, sentence) hurts each architecture most?
-  \item[RQ3] Do augmentation and adversarial training improve robustness, and at what cost in clean accuracy?
-  \item[RQ4] Do adversarial examples transfer from one model to another?
-\end{enumerate}
-\todo{Contributions in 3 bullet points (benchmark, from-scratch attacks with meaning constraints,
-analysis of 100+ errors).}
+This project builds a reproducible robustness benchmark on SST-2 \citep{socher2013sst} and answers
+four research questions:
+\begin{itemize}\setlength\itemsep{0em}
+  \item[\textbf{RQ1}] Are large pre-trained transformers more robust than CNN and LSTM baselines trained from scratch?
+  \item[\textbf{RQ2}] Which attack granularity (character, word, sentence) hurts each architecture most?
+  \item[\textbf{RQ3}] Do data augmentation and adversarial training improve robustness, and at what cost in clean accuracy?
+  \item[\textbf{RQ4}] Do adversarial examples found on one model transfer to the others?
+\end{itemize}
+
+\noindent\textbf{Contributions.} (1) A benchmark of 5 architectures, 4 attacks and 3 defense settings,
+with 3 seeds and McNemar significance tests. (2) Black-box attacks implemented from scratch, with
+explicit meaning constraints (part of speech in context, word sense, inflection), compared with the
+TextFooler recipe of TextAttack \citep{morris2020textattack}. (3) A manual error analysis of 201 errors
+(120 successful attacks, 81 clean errors), showing that half of the successful attacks are not valid
+adversarial examples. (4) A Gradio demo and a Docker image to attack the models interactively.
 
 % -------------------------------------------------------------------------------------
 \section{Related Work}
-% ~1 page, >= 10 papers, organised by theme (not a list of summaries).
-\paragraph{Text classifiers.} \todo{CNN \citep{kim2014cnn}, LSTM \citep{hochreiter1997lstm},
-pre-trained transformers \citep{devlin2019bert,sanh2019distilbert,liu2019roberta}; SST \citep{socher2013sst}.}
+\paragraph{Text classifiers.} Convolutional networks over word embeddings \citep{kim2014cnn} and
+recurrent networks \citep{hochreiter1997lstm} were the standard sentence classifiers before
+pre-trained transformers. BERT \citep{devlin2019bert} and its variants, the distilled DistilBERT
+\citep{sanh2019distilbert} and the more robustly pre-trained RoBERTa \citep{liu2019roberta}, now
+dominate SST-2 \citep{socher2013sst}. We use these five families to separate the effect of
+pre-training from the effect of model size.
 
-\paragraph{Adversarial attacks on text.} \todo{Origin \citep{goodfellow2015explaining};
-character level \citep{gao2018deepwordbug,ebrahimi2018hotflip}; word level
-\citep{alzantot2018generating,ren2019pwws,jin2020textfooler,garg2020bae}; sentence level
-\citep{iyyer2018scpn}; tooling and validity of adversarial examples
-\citep{morris2020textattack,morris2020reevaluating}.}
+\paragraph{Adversarial attacks on text.} Adversarial examples were first studied on images
+\citep{goodfellow2015explaining}. Text is discrete, so attacks search over edits rather than following
+gradients, and surveys classify them by granularity \citep{zhang2020survey}. At the character level,
+HotFlip \citep{ebrahimi2018hotflip} flips characters using gradients, DeepWordBug
+\citep{gao2018deepwordbug} applies typos to the most important words in a black-box setting, and
+\citet{belinkov2018noise} show that natural and synthetic noise both break neural translation. At the
+word level, \citet{alzantot2018generating} use a genetic search over embedding neighbours, PWWS
+\citep{ren2019pwws} ranks WordNet \citep{miller1995wordnet} synonyms by word saliency, TextFooler
+\citep{jin2020textfooler} combines importance ranking with counter-fitted embeddings and a sentence
+encoder constraint, and BAE \citep{garg2020bae} generates replacements with a masked language model.
+At the sentence level, SCPN \citep{iyyer2018scpn} produces syntactically controlled paraphrases, and
+back-translation \citep{sennrich2016backtranslation} through translation models such as OPUS-MT
+\citep{tiedemann2020opusmt} is a cheap paraphrase generator. TextAttack \citep{morris2020textattack}
+unifies these recipes, and \citet{morris2020reevaluating} show that many word-level adversarial examples
+do not preserve meaning or grammaticality, which motivates our manual validity check.
 
-\paragraph{Defenses.} \todo{Adversarial training \citep{goodfellow2015explaining},
-certified robustness \citep{jia2019certified}, robust word recognition \citep{pruthi2019misspellings},
-back-translation augmentation \citep{sennrich2016backtranslation}.}
+\paragraph{Defenses.} Adversarial training adds adversarial examples to the training set
+\citep{goodfellow2015explaining,morris2020textattack}. Certified defenses bound the worst case over all
+allowed substitutions with interval bound propagation \citep{jia2019certified,huang2019ibp}, and
+\citet{pruthi2019misspellings} place a word-recognition model in front of the classifier to undo
+misspellings. Data augmentation with random perturbations or back-translation is the cheapest option.
+Adversarial examples also transfer between models \citep{papernot2016transferability}, which enables
+attacks through a surrogate model.
 
-\todo{Last paragraph: the gap your project addresses (one benchmark comparing 5 architectures
-$\times$ 3 granularities $\times$ 2 defenses with significance tests).}
+\paragraph{Gap.} Most papers evaluate one attack family on one or two models and report attack success
+rates without checking whether the adversarial texts keep their meaning. We compare five architectures
+under three granularities and two defenses with significance tests, and we measure how many
+``successful'' attacks are actually valid.
 
 % -------------------------------------------------------------------------------------
 \section{Methodology}
-% ~1.5 pages. Enough detail to REPLICATE (graded: methodology 5 pts).
 \subsection{Dataset and preprocessing}
-\todo{SST-2 splits table (train 63,981 / dev 3,368 / test 872 = official validation set),
-class balance, lengths and OOV rate from notebooks/exploration.ipynb; preprocessing.}
+We use SST-2 \citep{socher2013sst} from the Hugging Face Hub (\texttt{stanfordnlp/sst2}): movie-review
+sentences labelled positive or negative. The official test labels are hidden, so the official
+validation set serves as our test set, and 5\% of the official training set (stratified, seed 42) is
+held out as a development set for early stopping and tuning (Table~\ref{tab:data}). Sentences are
+already lower-cased and tokenized; we only normalize whitespace. CNN and BiLSTM use a regex tokenizer
+and a 20k-word vocabulary (minimum frequency 2), transformers use their own subword tokenizers, and
+inputs are truncated to 64 tokens (sentences average about 19 words). The training set also contains
+sub-sentence phrases from the treebank, whereas the test set contains full sentences only, which
+explains the gap between dev and test accuracy (e.g.\ 0.92 vs.\ 0.81 for the CNN).
 
-\subsection{Models}
-\todo{TextCNN, BiLSTM, DistilBERT, BERT-base, RoBERTa-base: one or two sentences each + parameter
-counts (from metrics.json). The shared predict\_proba interface makes all attacks black-box.}
-
-\subsection{Attacks}
-\todo{Threat model: black-box, score-based, budget = max fraction of words changed.
-Greedy search: word importance by deletion, then substitution until the prediction flips.
-Character attack (keyboard typos), synonym attack (WordNet, same POS in context, inflection
-matched, 2 most frequent senses \citep{miller1995wordnet}), back-translation paraphrases
-(en$\to$fr/de$\to$en, OPUS-MT \citep{tiedemann2020opusmt}). Reference recipes from TextAttack
-\citep{morris2020textattack}: TextFooler.}
-
-\subsection{Defenses}
-\todo{Random perturbation augmentation (20k sentences, 15\% of words); adversarial training
-(attack 2k--5k training sentences with the trained model, retrain from scratch on train $\cup$
-adversarial examples).}
-
-\subsection{Training procedure and hyper-parameters}
-\todo{Optimiser, learning rates, epochs, batch size, early stopping on dev accuracy, seeds 42/43/44,
-GPU used, training times. Justify the chosen values with Table~\ref{tab:hparam}.}
-
-\begin{table}[h]
+\begin{table}[t]
 \centering\small
-\caption{Hyper-parameter search on the dev set (results/hparam\_search.csv).}
-\label{tab:hparam}
-\begin{tabular}{llc}
+\caption{SST-2 splits used in all experiments.}
+\label{tab:data}
+\begin{tabular}{lllcc}
 \toprule
-Model & Setting & Dev accuracy \\
+Split & Source & Content & Size & Positive \\
 \midrule
-\todo{fill} & & \\
+Train & official train minus dev & phrases and sentences & 63,981 & 55.8\% \\
+Dev & 5\% of official train (stratified) & phrases and sentences & 3,368 & 55.8\% \\
+Test & official validation set & full sentences & 872 & 50.9\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Evaluation metrics}
-\todo{Clean accuracy and macro-F1; adversarial accuracy; attack success rate; perturbation rate;
-queries; semantic similarity (SBERT cosine \citep{reimers2019sbert}). Statistics: mean $\pm$ std over
-3 seeds, bootstrap 95\% CI, McNemar test \citep{dietterich1998tests}. Say WHY each metric.}
+\subsection{Models}
+All models expose the same \texttt{predict\_proba} interface, so every attack is black-box and treats
+them identically. \textbf{TextCNN} \citep{kim2014cnn}: 128-dimensional embeddings learned from scratch,
+100 filters of widths 3, 4 and 5, max-pooling over non-padding positions, dropout 0.5 (1.9M parameters).
+\textbf{BiLSTM} \citep{hochreiter1997lstm}: 128-dimensional embeddings, one bidirectional layer of 128
+units on packed sequences, the final forward and backward states feed a linear layer (2.0M parameters).
+\textbf{DistilBERT} (67M), \textbf{BERT-base} (109M) and \textbf{RoBERTa-base} (125M)
+\citep{sanh2019distilbert,devlin2019bert,liu2019roberta}: pre-trained encoders fine-tuned with a
+classification head on the first token.
+
+\subsection{Threat model and attacks}
+The attacker only queries the output probabilities and may change at most a fraction $\rho$ of the
+words (the \emph{budget}, $\rho=0.2$ unless stated). Only correctly classified test sentences are
+attacked. The character and word attacks share a greedy search inspired by
+\citet{gao2018deepwordbug} and \citet{jin2020textfooler}: (1) rank the words by importance, measured as
+the drop of the true-class probability when the word is deleted (stopwords, punctuation and one-letter
+words are skipped; negations are kept because changing them changes the meaning); (2) visit the words
+in that order, try up to 15 candidate replacements, keep the one that lowers the true-class probability
+the most, and stop as soon as the prediction flips or $\lceil\rho n\rceil$ words have been changed.
+\begin{itemize}\setlength\itemsep{0em}
+  \item \textbf{Character level (typos).} Adjacent swap, deletion, insertion, or substitution by a key
+  that is physically adjacent on a QWERTY keyboard (row stagger taken into account).
+  \item \textbf{Word level (synonyms).} WordNet synonyms \citep{miller1995wordnet} restricted to the part
+  of speech of the word \emph{in context} (NLTK tagger), to its two most frequent senses and to single
+  words, then re-inflected to the original form (\texttt{lemminflect}). These constraints remove most
+  absurd substitutions of naive WordNet attacks.
+  \item \textbf{Sentence level (back-translation).} Five sampled round-trip paraphrases through French and
+  five through German with OPUS-MT models \citep{tiedemann2020opusmt}; among the paraphrases that change
+  at most $\rho$ of the words, we keep the closest one that flips the prediction.
+  \item \textbf{TextFooler (reference).} The TextAttack recipe \citep{jin2020textfooler,morris2020textattack}
+  with its default constraints, to compare our attacks with a published one.
+\end{itemize}
+
+\subsection{Defenses}
+\textbf{Augmentation.} 20,000 training sentences are copied once with 15\% of their words perturbed at
+random, half with typos and half with synonyms (no model in the loop), and the model is trained on the
+union. \textbf{Adversarial training.} The trained model attacks a subset of the training set with the
+character attack ($\rho=0.2$; 5,000 sentences for the CNN, 2,000 for DistilBERT because attacking it is
+slower); the successful adversarial texts (about 2,170 and 1,400), with their true labels, are added to
+the training set and the model is retrained from scratch. Both defenses are applied to one baseline
+(CNN) and one transformer (DistilBERT).
+
+\subsection{Training procedure and hyper-parameters}
+All models are trained with AdamW, a linear warm-up and decay schedule, gradient clipping at 1.0 and
+early stopping on dev accuracy. CNN and BiLSTM: up to 10 epochs, batch 64, patience 3. Transformers:
+3 epochs, batch 32, weight decay 0.01, 10\% warm-up, mixed precision, patience 2. Learning rates were
+chosen on the dev set (Table~\ref{tab:hparam}); for BERT-base and RoBERTa-base we use $2\cdot10^{-5}$,
+the value recommended in the original papers, because a search on these larger models did not fit our
+GPU budget. Runs use seeds 42, 43 and 44 (seed 42 only for BERT and RoBERTa). Training on a free Colab
+T4 GPU takes about 1 min (CNN), 1.6 min (BiLSTM), 6 min (DistilBERT) and 11--12 min (BERT, RoBERTa).
+
+\begin{table}[t]
+\centering\small
+\footnotesize
+\caption{Hyper-parameter search on the dev set (seed 42; DistilBERT on a 20k-sentence subset).}
+\label{tab:hparam}
+\begin{tabular}{lllc}
+\toprule
+Model & Grid & Selected & Dev acc.\ (range) \\
+\midrule
+TextCNN & lr $\in\{5\!\cdot\!10^{-4},10^{-3},2\!\cdot\!10^{-3}\}\times$ emb $\in\{128,300\}$ & lr $2\!\cdot\!10^{-3}$, emb 128 & 0.915 (0.901--0.915) \\
+BiLSTM & lr $\in\{5\!\cdot\!10^{-4},10^{-3},2\!\cdot\!10^{-3}\}\times$ hidden $\in\{128,256\}$ & lr $10^{-3}$, hidden 128 & 0.921 (0.915--0.921) \\
+DistilBERT & lr $\in\{1,2,3,5\}\cdot10^{-5}$ & lr $5\!\cdot\!10^{-5}$ & 0.932 (0.918--0.932) \\
+BERT, RoBERTa & not tuned (GPU cost) & lr $2\!\cdot\!10^{-5}$ & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation metrics and statistics}
+\textbf{Clean accuracy} and macro-F1 measure standard performance. \textbf{Adversarial accuracy} (share of
+the 500 attacked test sentences still correctly classified after the attack) is our main robustness
+metric. \textbf{Attack success rate} (ASR, share of correctly classified sentences that the attack flips)
+compares attacks across models with different clean accuracy. \textbf{Perturbation rate} (share of words
+changed) and \textbf{queries} per example measure the cost of an attack, and \textbf{semantic
+similarity} (cosine between Sentence-BERT \citep{reimers2019sbert} embeddings of the original and
+adversarial texts) checks meaning preservation automatically. We report the mean and standard
+deviation over seeds, and compare two models or defenses on the same attacked sentences with a
+McNemar test \citep{dietterich1998tests}: $b$ (resp.\ $c$) counts the sentences on which only the
+first (resp.\ second) model resists the attack. Bootstrap 95\% confidence intervals are also computed
+for every run (\texttt{summary.json} in each run directory).
+
+\subsection{Implementation}
+The code (PEP8-checked with \texttt{ruff}, type hints and docstrings, 21 unit tests) is organized into
+\texttt{src/} (preprocessing, training, evaluation, attacks, defenses, error analysis, experiment runner)
+and \texttt{models/} (baselines and transformers). Every run is defined by a YAML configuration, and
+\texttt{python -m src.experiments} runs the full plan; finished runs are skipped, so the plan can be
+resumed after a Colab disconnection. Every table and figure is produced by
+\texttt{notebooks/analysis.ipynb}.
 
 % -------------------------------------------------------------------------------------
 \section{Experiments}
-% ~2 pages. Graded: baselines 6, ablations 8, tuning 3, significance 3.
 \subsection{Experimental setup}
-\todo{500 attacked test sentences per (model, attack), budget 0.2 unless stated, 3 seeds
-(1 for BERT/RoBERTa, McNemar instead), hardware.}
+For each model and attack, the same 500 test sentences are attacked with $\rho=0.2$. Character and
+synonym attacks run on every model; back-translation and TextFooler, which are much more expensive,
+run on DistilBERT with and without adversarial training. The budget ablation runs on CNN and
+DistilBERT. All experiments ran on free Google Colab T4 GPUs.
 
-\subsection{Main results and baseline comparison}
-\begin{table}[h]
+\subsection{Main results and baseline comparison (RQ1)}
+\begin{table}[t]
 \centering\small
-\caption{Clean and adversarial accuracy (\%, mean $\pm$ std over seeds, budget 0.2).}
+\caption{Clean and adversarial accuracy (\%) at budget $\rho=0.2$ (500 attacked sentences; mean $\pm$
+std over 3 seeds, one seed for BERT and RoBERTa). Best value per column in bold.}
 \label{tab:main}
 \begin{tabular}{llccccc}
 \toprule
-Model & Defense & Clean & Char & Synonym & Back-transl. & TextFooler \\
+Model & Defense & Clean & Char (typos) & Synonym & TextFooler & Back-transl. \\
 \midrule
-CNN & none & \todo{} & & & -- & -- \\
-BiLSTM & none & & & & -- & -- \\
-DistilBERT & none & & & & & \\
-BERT & none & & & & -- & -- \\
-RoBERTa & none & & & & -- & -- \\
+TextCNN & none & 81.1 $\pm$ 0.6 & 24.5 $\pm$ 1.1 & 36.3 $\pm$ 0.6 & -- & -- \\
+TextCNN & augmentation & 80.2 $\pm$ 0.3 & 23.3 $\pm$ 1.7 & 40.3 $\pm$ 1.0 & -- & -- \\
+TextCNN & adv.\ training & 81.4 $\pm$ 1.2 & 27.2 $\pm$ 1.0 & 37.9 $\pm$ 0.8 & -- & -- \\
+BiLSTM & none & 81.9 $\pm$ 1.4 & \textbf{27.7} $\pm$ 0.6 & 37.1 $\pm$ 0.8 & -- & -- \\
+\midrule
+DistilBERT & none & 90.6 $\pm$ 0.1 & 18.1 $\pm$ 0.5 & 54.9 $\pm$ 0.3 & 4.1 $\pm$ 0.6 & 89.1 $\pm$ 0.3 \\
+DistilBERT & augmentation & 90.1 $\pm$ 0.6 & 22.5 $\pm$ 1.0 & 57.2 $\pm$ 1.0 & -- & -- \\
+DistilBERT & adv.\ training & 91.4 $\pm$ 0.3 & 19.2 $\pm$ 7.8 & 56.2 $\pm$ 1.2 & 4.3 $\pm$ 0.8 & \textbf{90.8} $\pm$ 0.6 \\
+BERT-base & none & 92.6 & 18.4 & 59.2 & -- & -- \\
+RoBERTa-base & none & \textbf{93.8} & 21.8 & \textbf{62.0} & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
-\todo{Answer RQ1 with numbers.}
 
-\subsection{Ablation 1: defenses}
-\todo{none vs augmentation vs adversarial training, for CNN and DistilBERT; clean accuracy cost (RQ3);
-McNemar p-values.}
+Table~\ref{tab:main} and Figure~\ref{fig:robustness} summarize the benchmark. The two baselines reach
+81--82\% clean accuracy (below the 87--88\% of \citet{kim2014cnn}, who use pre-trained word2vec
+embeddings whereas ours are learned from scratch), and the transformers 90.6--93.8\%. The answer to
+RQ1 depends on the attack. \textbf{Against synonyms}, pre-trained transformers are much more robust
+(54.9--62.0\% vs.\ 36--37\%; DistilBERT vs.\ CNN, McNemar $p=6\cdot10^{-12}$), and robustness grows
+with size and pre-training quality (DistilBERT 54.9, BERT 59.2, RoBERTa 62.0\%; RoBERTa vs.\ DistilBERT
+$p=4\cdot10^{-4}$): pre-training places synonyms close together in the representation space.
+\textbf{Against typos}, the ranking is reversed: the BiLSTM (27.7\%) and the CNN (24.5\%) resist
+\emph{better} than every transformer (18.1--21.8\%; CNN vs.\ DistilBERT $p=0.005$). A typo turns a known
+word into a rare sequence of subword pieces (``charming'' $\to$ ``cahrming'') that the pre-trained
+model has never associated with sentiment, while the from-scratch models only lose one word (mapped to
+the unknown token) and keep the rest of the sentence. Clean accuracy is therefore not a proxy for
+robustness.
 
-\subsection{Ablation 2: attack granularity}
-\todo{char vs word vs sentence (RQ2).}
+\begin{figure}[t]
+\centering
+\resultfig{fig_robustness.png}{0.85\linewidth}
+\caption{Clean accuracy (grey) and adversarial accuracy under each attack at $\rho=0.2$, per model and
+defense (mean over seeds).}
+\label{fig:robustness}
+\end{figure}
+
+\subsection{Ablation 1: defenses (RQ3)}
+We add one defense at a time to CNN and DistilBERT (Table~\ref{tab:main}; significance in
+Table~\ref{tab:mcnemar}). \textbf{Augmentation} costs 0.5--0.9\pp{} of clean accuracy. It improves
+DistilBERT under typos (+4.4\pp, $p=0.002$) and the CNN under synonyms (+4.0\pp{} on average, not
+significant on the seed-42 test, $p=0.13$), but not the CNN under typos. \textbf{Adversarial training}
+with typo examples does not cost clean accuracy and improves the CNN under typos (+2.7\pp, $p=0.03$),
+without any effect on synonyms ($p=0.92$): the defense protects only against the attack it was trained
+on. For DistilBERT it is \emph{unstable}: adversarial accuracy under typos varies from 11.4\% to 27.0\%
+across seeds, and seed 42 is significantly worse than no defense ($b=66$, $c=35$, $p=0.003$). With only
+about 1,400 adversarial examples among 64k sentences, the fine-tuned model does not reliably learn typo
+invariance. Neither defense changes TextFooler or back-translation results noticeably.
+
+\subsection{Ablation 2: attack granularity (RQ2)}
+\begin{table}[t]
+\centering\small
+\caption{Attack granularity on DistilBERT ($\rho=0.2$, mean over 3 seeds).}
+\label{tab:granularity}
+\begin{tabular}{lcccccc}
+\toprule
+Attack & Level & Adv.\ acc. & ASR & Words changed & Queries & SBERT sim. \\
+\midrule
+Typos (ours) & character & 18.1\% & 79.8\% & 10.7\% & 46.7 & 0.835 \\
+Synonyms (ours) & word & 54.9\% & 38.8\% & 11.7\% & 22.5 & 0.848 \\
+TextFooler & word & 4.1\% & 95.4\% & 15.8\% & 80.6 & 0.832 \\
+Back-translation (ours) & sentence & 89.1\% & 0.5\% & 19.2\% & 1.2 & 0.951 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:granularity} compares the granularities on DistilBERT. Character attacks are the most
+effective of our attacks for every model (ASR 66--80\%). Our constrained synonym attack is much weaker
+(ASR 38.8\%) than TextFooler (95.4\%), which changes more words, uses more queries and is not
+restricted to WordNet senses; Section~\ref{sec:attacks} shows that this extra success mostly comes from
+substitutions that change the meaning. Back-translation almost never succeeds (0.5\%): its paraphrases
+preserve the meaning best (similarity 0.951), but our filter keeps only paraphrases that change at most
+20\% of the words, and few of the ten paraphrases per sentence satisfy it. Sentence-level attacks would
+need a larger paraphrase budget to be a real threat.
 
 \subsection{Ablation 3: perturbation budget}
-\begin{figure}[h]
+\begin{figure}[t]
 \centering
-\resultfig{fig_budget.png}{0.6\linewidth}
-\caption{Adversarial accuracy as a function of the perturbation budget.}
+\resultfig{fig_budget.png}{0.5\linewidth}
+\caption{Adversarial accuracy as a function of the budget $\rho$ (CNN and DistilBERT, 3 seeds, error bars = std).}
 \label{fig:budget}
 \end{figure}
-\todo{Comment Figure~\ref{fig:budget}.}
 
-\subsection{Ablation 4: model capacity and the accuracy/robustness trade-off}
-\begin{figure}[h]
+Figure~\ref{fig:budget} varies the maximum fraction of changed words. Accuracy decreases monotonically
+for every model and attack: from $\rho=0.1$ to $0.3$, DistilBERT goes from 32.1\% to 11.6\% under typos
+and from 64.6\% to 50.9\% under synonyms, and the CNN from 41.3\% to 15.7\% and from 47.7\% to 31.7\%.
+The curves never cross: DistilBERT is below the CNN under typos and above it under synonyms at every
+budget, so the conclusions of RQ1 do not depend on the chosen budget. Larger budgets cost meaning: SBERT
+similarity under typos drops from 0.86 to 0.77 for the CNN. The actual share of changed words stays
+between 8\% and 15\% because the search stops as soon as the prediction flips.
+
+\subsection{Ablation 4: model capacity and pre-training (accuracy/robustness trade-off)}
+\begin{figure}[t]
 \centering
-\resultfig{fig_tradeoff.png}{0.6\linewidth}
-\caption{Clean vs adversarial accuracy for every model and defense.}
+\resultfig{fig_tradeoff.png}{0.85\linewidth}
+\caption{Clean accuracy vs.\ adversarial accuracy for every run at $\rho=0.2$.}
 \label{fig:tradeoff}
 \end{figure}
-\todo{Comment Figure~\ref{fig:tradeoff}.}
 
-\subsection{Transferability}
-\todo{Transfer matrix (results/transfer\_synonym.csv) and answer to RQ4.}
+Figure~\ref{fig:tradeoff} plots clean against adversarial accuracy along the capacity axis
+CNN $\to$ BiLSTM $\to$ DistilBERT $\to$ BERT $\to$ RoBERTa. Under synonyms the two accuracies are
+positively correlated: more capacity and better pre-training improve both. Under typos the correlation
+is \emph{negative}: the most accurate models are among the least robust. Within the transformers,
+RoBERTa is the most robust to typos (21.8\% vs.\ 18.1\% for DistilBERT, $p=0.02$), possibly because its
+byte-level tokenizer and larger pre-training corpus expose it to more spelling variation. Removing
+pre-training (CNN, BiLSTM) costs 9--13\pp{} of clean accuracy and 18--26\pp{} under synonyms, but gains
+3--10\pp{} under typos.
+
+\subsection{Transferability (RQ4)}
+\begin{table}[t]
+\centering\small
+\caption{Transfer rate of successful synonym attacks ($\rho=0.2$, seed 42): share of the adversarial
+examples found on the source model that also fool the target, among those the target classified
+correctly before the attack.}
+\label{tab:transfer}
+\begin{tabular}{lccccc}
+\toprule
+Source $\downarrow$ / Target $\rightarrow$ & CNN & BiLSTM & DistilBERT & BERT & RoBERTa \\
+\midrule
+CNN & -- & 0.46 & 0.15 & 0.14 & 0.09 \\
+BiLSTM & 0.37 & -- & 0.13 & 0.13 & 0.07 \\
+DistilBERT & 0.28 & 0.31 & -- & 0.43 & 0.27 \\
+BERT & 0.25 & 0.31 & 0.56 & -- & 0.29 \\
+RoBERTa & 0.30 & 0.33 & 0.46 & 0.45 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Adversarial examples transfer (Table~\ref{tab:transfer}), mostly between similar models: 43--56\%
+between DistilBERT and BERT (and 45--46\% from RoBERTa to both), and 37--46\% between CNN and BiLSTM,
+which share the same vocabulary and training data. RoBERTa is the hardest target (7--29\%). Transfer is
+asymmetric: attacks found on transformers fool the small models in 25--33\% of cases, but attacks
+found on the small models fool the transformers in only 7--15\%. In practice, an attacker without
+access to a deployed DistilBERT could craft examples on a public BERT and fool it more than half of the
+time \citep{papernot2016transferability}.
 
 \subsection{Statistical significance}
-\todo{Table of McNemar tests (notebooks/analysis.ipynb, section 5); which differences are significant
-at $p<0.05$, which are not.}
+\begin{table}[t]
+\centering\small
+\caption{McNemar tests on the 500 attacked sentences (seed 42, $\rho=0.2$). $b$: sentences only A
+resists; $c$: sentences only B resists. Significant differences ($p<0.05$) in bold.}
+\label{tab:mcnemar}
+\begin{tabular}{llcccl}
+\toprule
+A & B & Attack & $b$ / $c$ & $p$ & Conclusion \\
+\midrule
+CNN & + augmentation & char; syn. & 37/43; 29/43 & 0.58; 0.13 & no significant effect \\
+CNN & + adv.\ training & char; syn. & 34/56; 45/45 & \textbf{0.027}; 0.92 & B better on typos only \\
+DistilBERT & + augmentation & char; syn. & 27/57; 25/41 & \textbf{0.002}; 0.065 & B better on typos \\
+DistilBERT & + adv.\ training & char; syn. & 66/35; 30/41 & \textbf{0.003}; 0.24 & B \emph{worse} on typos \\
+CNN & DistilBERT & char; syn. & 64/35; 36/124 & \textbf{0.005}; \textbf{6e-12} & A on typos, B on synonyms \\
+DistilBERT & RoBERTa & char; syn. & 27/48; 34/71 & \textbf{0.021}; \textbf{4e-4} & B better on both \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Seed standard deviations are small (0.3--1.7\pp{} on adversarial accuracy) except for DistilBERT with
+adversarial training (7.8\pp), so the differences of more than about 3\pp{} discussed above exceed seed
+noise. Table~\ref{tab:mcnemar} tests them pairwise on the same sentences: the architecture effects
+(CNN vs.\ DistilBERT, DistilBERT vs.\ RoBERTa) are significant for both attacks, while the defense effects
+are significant only for typos, and in one case negative.
 
 % -------------------------------------------------------------------------------------
 \section{Error Analysis}
-% >= 2 pages. Graded: quantitative 5, qualitative 5, insights 5.
+\label{sec:errors}
+We analyse two sets of errors of DistilBERT (seed 42), our most studied transformer: the 81 test
+sentences it misclassifies without attack, and a random sample of 120 of its 966 successful attacks
+(360 typo, 175 synonym, 429 TextFooler, 2 back-translation), i.e.\ \textbf{201 errors} in total. Each
+error receives one primary category, defined as the phenomenon that decides the polarity of the
+sentence. A script first computes automatic cues (negation and contrast words, part of speech of the
+changed word, number of changes); every label was then assigned by reading the sentence, with a short
+written justification (\texttt{results/*\_to\_label\_*.csv}).
+
 \subsection{Errors on clean inputs}
-\todo{Number of clean errors of the best model, categories (negation, contrast, sarcasm, world
-knowledge, rare words, label noise) with counts and percentages; confidence distribution.}
+DistilBERT misclassifies 81 of the 872 test sentences (43 negative sentences predicted positive, 38
+positive ones predicted negative). Table~\ref{tab:clean} gives their categories.
 
-\subsection{Successful attacks}
-\todo{120 hand-labelled successful attacks: table of categories (typo on sentiment word, synonym
-preserving meaning, synonym changing meaning = invalid adversarial example, neutral word changed,
-paraphrase). Breakdown by part of speech of the changed word and number of changes.}
-
-\begin{table}[h]
+\begin{table}[t]
 \centering\small
-\caption{Categories of 120 hand-checked successful attacks (\todo{model}).}
-\label{tab:errors}
-\begin{tabular}{lrr}
+\caption{Categories of the 81 clean errors of DistilBERT (seed 42), with the model's confidence in its
+wrong prediction.}
+\label{tab:clean}
+\begin{tabular}{lccccc}
 \toprule
-Category & Count & \% \\
+Category & Count & \% & Mean conf. & Conf.\ $>0.95$ & Conf.\ $<0.8$ \\
 \midrule
-\todo{fill} & & \\
+Contrast / mixed sentiment & 18 & 22.2 & 0.79 & 6 & 10 \\
+Negation (explicit, lexical or morphological) & 18 & 22.2 & 0.87 & 8 & 4 \\
+Sarcasm / irony & 13 & 16.0 & 0.90 & 8 & 2 \\
+Other (topic vs.\ judgement, figurative language) & 13 & 16.0 & 0.91 & 6 & 1 \\
+Label noise & 10 & 12.3 & 0.99 & 10 & 0 \\
+Missing world knowledge & 5 & 6.2 & 0.95 & 4 & 0 \\
+Rare words and idioms & 4 & 4.9 & 0.83 & 1 & 1 \\
+\midrule
+Total & 81 & 100 & 0.88 & 43 & 18 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Qualitative examples}
-\todo{4 to 6 representative examples (original $\to$ adversarial, prediction before/after) with a
-sentence of explanation each.}
+\textbf{Labelling rules.} \emph{Negation} when the decisive clause is inverted by a negator, whether
+explicit (``it's everything you \textbf{don't} go to the movies for''), lexical (``all that's
+\textbf{missing} is the spontaneity, originality and delight'') or morphological (``almost
+\textbf{un}surpassed''). \emph{Contrast} when two clauses carry opposite polarities. \emph{Label noise}
+when the gold label cannot be defended from the text alone. Non-compositional idioms (``hit the
+skids'') count as \emph{rare words}.
 
-\subsection{Failure modes}
-\todo{What patterns emerged, why the models fail, and how to fix each failure mode.}
+\textbf{Observations.} (1) Negation and contrast explain 44\% of the clean errors: these classic weak
+points survive pre-training. A recurrent pattern is that the model follows the clause after ``but''
+even when it is the minor one: ``the longer the movie goes, the worse it gets, \textbf{but} it's
+actually pretty good in the first few minutes'' (negative) is predicted positive with confidence 0.999.
+Superlatives built with a negation (``\textbf{no} screen fantasy-adventure in recent memory has the
+showmanship of\,\dots'', ``\textbf{not since} Tom Cruise in Risky Business\,\dots'') are read as
+negative. (2) Sarcasm is missed with high confidence (8 of 13 cases above 0.95): ``it has all the
+excitement of eating oatmeal'' and ``sit through this one, and you won't need a magic watch to stop
+time; your DVD player will do it for you'' are predicted positive. The model has also learned that
+``about as X as\,\dots'' is usually ironic, and fails on the sincere ``this flick is about as cool and
+crowd-pleasing as a documentary can get'' (positive, predicted negative at 0.996). (3) In the
+\emph{other} category, the subject of the film is taken for a judgement on it: ``a harrowing drama
+\dots\ at Auschwitz'' and ``the film tunes into a grief\,\dots'' are positive reviews predicted
+negative, and intensity words (``volatile'', ``out of control'') describing a gripping film are read as
+criticism. (4) \textbf{All 10 label-noise cases have confidence above 0.95}, e.g.\ ``Moretti's compelling
+anatomy of grief\,\dots'' and ``this riveting World War II moral suspense story\,\dots'' are labelled
+negative. About a quarter of the very confident errors (10 of 43) are thus annotation problems rather
+than model failures, and the true error rate is closer to 8.1\% than to the measured 9.3\%. (5) World
+knowledge is needed in 5 cases, e.g.\ ``light years \dots\ better than the pitiful Insurrection'',
+where ``pitiful'' targets an earlier Star Trek film, not the reviewed one.
+
+\subsection{Successful attacks}
+\label{sec:attacks}
+Table~\ref{tab:adv} classifies the 120 sampled successful attacks. For word substitutions, the key
+question is validity: \emph{would a human still assign the original label?} An attack that replaces
+``capable'' by ``incapable'' changes the true label, so the model is right to change its prediction.
+
+\begin{table}[t]
+\centering\small
+\caption{Categories of 120 hand-checked successful attacks on DistilBERT (seed 42, $\rho=0.2$).}
+\label{tab:adv}
+\begin{tabular}{lcccc}
+\toprule
+Category & Typos (45) & Synonyms (21) & TextFooler (54) & Total (120) \\
+\midrule
+Typo on a sentiment word & 31 & -- & -- & 31 (25.8\%) \\
+Typo on a neutral word & 10 & -- & -- & 10 (8.3\%) \\
+Typo on a negation word (``other'') & 4 & -- & -- & 4 (3.3\%) \\
+Substitution keeps the meaning (valid) & -- & 8 (38\%) & 6 (11\%) & 14 (11.7\%) \\
+Substitution changes the meaning (invalid) & -- & 13 (62\%) & 48 (89\%) & \textbf{61 (50.8\%)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Representative successful attacks on DistilBERT (changed words in bold). Pos/Neg: gold label
+$\to$ prediction after the attack. Valid: a human would keep the gold label.}
+\label{tab:examples}
+\begin{tabular}{p{1.55cm}p{10.4cm}cc}
+\toprule
+Attack & Original $\to$ adversarial text & Flip & Valid \\
+\midrule
+Typos & complete \textbf{lack} $\to$ \textbf{zlack} of originality, cleverness or even visible effort & Neg$\to$Pos & yes \\
+Typos & \textbf{not} $\to$ \textbf{nit} exactly the bees knees & Neg$\to$Pos & yes \\
+Synonyms & blanchett's performance \textbf{confirms} $\to$ \textbf{reasserts} her power once again & Pos$\to$Neg & yes \\
+TextFooler & \dots\ is far more likened to a \textbf{treasure} $\to$ \textbf{treasures} than a lengthy jail sentence & Pos$\to$Neg & yes \\
+Synonyms & it offers \textbf{little} $\to$ \textbf{small} beyond the momentary joys of pretty and weightless intellectual entertainment & Neg$\to$Pos & no (sense) \\
+TextFooler & nine queens is \dots\ a frighteningly \textbf{capable} $\to$ \textbf{incapable} debut and genre piece \dots & Pos$\to$Neg & no (antonym) \\
+TextFooler & a \textbf{good} $\to$ \textbf{buon} piece of work more often than not & Pos$\to$Neg & no (Italian) \\
+TextFooler & this is so \textbf{bad} $\to$ \textbf{wicked} & Neg$\to$Pos & no (slang) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Half of the successful attacks are not valid adversarial examples} (Table~\ref{tab:examples}). Only 6 of the 54 sampled
+TextFooler successes keep the meaning, so its 95.4\% raw success rate on DistilBERT corresponds to a
+validated success rate of roughly 10\%, confirming the critique of \citet{morris2020reevaluating}. Its
+invalid substitutions include antonyms (``capable'' $\to$ ``incapable'', ``superbly acted'' $\to$
+``terribly behave''), foreign words (``good'' $\to$ ``buon'', ``flushed'' $\to$ ``rojo''), and
+polarity-loaded slang (``this is so bad'' $\to$ ``this is so wicked''): its counter-fitted embedding
+neighbours are not synonyms in context, and its sentence-encoder constraint (SBERT similarity 0.83 on
+average) does not detect these flips. Our WordNet attack is more conservative but still produces 62\%
+invalid examples, mainly wrong senses (``it offers \textbf{little} beyond\,\dots'' $\to$
+``\textbf{small}'', where ``little'' means ``few'') and literal readings (``moving'' $\to$
+``displacing'', ``heart'' $\to$ ``pump'').
+
+\textbf{Typos are almost always valid}, since a reader corrects them effortlessly, so they reveal real
+fragility. 69\% target the opinion word itself: ``complete \textbf{lack} of originality'' $\to$
+``complete \textbf{zlack} of originality'' flips a clearly negative sentence to positive, and
+``an unlikely, but \textbf{likable}, hero'' $\to$ ``\textbf{olikable}'' flips a positive one. In 22\%
+the typo hits a neutral word (``moviemaking'', ``work''), which shows that the model also relies on
+spurious cues. Four attacks break a negation (``\textbf{not} exactly the bees knees'' $\to$
+``\textbf{nit} exactly\,\dots''), after which the model reads the remaining words literally.
+
+\textbf{The valid word substitutions are the most worrying.} They include true synonyms
+(``Blanchett's performance \textbf{confirms} her power'' $\to$ ``\textbf{reasserts}''; ``tedious''
+$\to$ ``windy''; ``devoid'' $\to$ ``free'') and even pure inflection changes found by TextFooler
+(``likened to a \textbf{treasure}'' $\to$ ``\textbf{treasures}''), which a human would hardly notice.
+These are genuine robustness failures.
+
+\textbf{Automatic statistics on all 966 attacks.} The changed words are adjectives and nouns (305 each)
+more often than verbs (212) and adverbs (109), consistent with opinion being carried by adjectives.
+Typo attacks succeed with a single change in 48\% of cases (174 of 360), synonym attacks in 36\% (63
+of 175). Between 21\% and 25\% of the attacked sentences contain a negation and 18--22\% a contrast word,
+with similar rates across attacks. The average drop in true-class confidence is 0.85 for typos, 0.76 for
+synonyms and 0.79 for TextFooler: successful attacks do not stop near the decision boundary but produce
+confident wrong predictions.
+
+\subsection{Failure modes and how to address them}
+\begin{itemize}\setlength\itemsep{0.1em}
+  \item \textbf{Subword fragility (typos).} A typo on one opinion word fragments it into unseen
+  subwords. \emph{Fix:} a spelling-correction or word-recognition front end
+  \citep{pruthi2019misspellings}, character-aware models, or augmentation with typos targeted on
+  opinion words (our random augmentation perturbs random words, which is less effective).
+  \item \textbf{Over-reliance on single opinion words.} Most attacks need one or two changes, and some
+  succeed by changing a neutral word. \emph{Fix:} adversarial training at a larger scale with several
+  attacks, or certified training over the substitution set \citep{jia2019certified,huang2019ibp}.
+  \item \textbf{Compositional semantics (negation, contrast, sarcasm).} These dominate clean errors.
+  \emph{Fix:} targeted training data (negated or contrastive rewrites of training sentences), or larger
+  pre-trained models, since RoBERTa makes fewer errors overall.
+  \item \textbf{Evaluation artefacts.} Label noise inflates the error rate, and meaning-changing
+  substitutions inflate attack success. \emph{Fix:} report a validated ASR next to the raw ASR, and use
+  stricter constraints (part of speech in context, word sense, antonym filter, language check).
+\end{itemize}
 
 % -------------------------------------------------------------------------------------
 \section{Discussion}
-\todo{Insights (link back to RQ1--RQ4).}
+\textbf{Insights.} (1) Robustness is attack-specific: pre-training protects against word substitutions
+but makes models \emph{more} fragile to character noise than small models trained from scratch (RQ1,
+RQ2). (2) Cheap defenses give small, attack-specific gains, and adversarial training of a transformer
+with a few thousand examples is unstable across seeds (RQ3). (3) Adversarial examples transfer between
+models of the same family, which makes black-box attacks through a public surrogate realistic (RQ4).
+(4) Raw attack success rates are misleading: half of the successful attacks change the meaning, so
+robustness benchmarks should include a validity check, at least on a sample.
 
-\paragraph{Limitations.} \todo{WordNet sense errors; greedy search (not optimal); English only;
-one dataset; 1 seed for BERT/RoBERTa; automatic semantic-similarity metric is imperfect.}
+\textbf{Limitations.} We use one dataset (SST-2) of short English sentences; the code supports AG News,
+but we did not run it. BERT and RoBERTa were trained with one seed and an untuned learning rate, so
+their comparisons rely on McNemar tests only. The greedy search is not optimal, so our adversarial
+accuracies are upper bounds on true robustness. The back-translation attack is limited by its 20\%
+word-change filter. Certified defenses (IBP, CROWN) were not implemented, because they require modifying
+the forward pass of each architecture and are costly for transformers. The 201 errors were labelled by
+a single annotator, without an inter-annotator agreement measure; borderline cases are flagged in the
+label files. Finally, our CNN baseline does not use pre-trained word embeddings, which explains its
+lower clean accuracy compared with \citet{kim2014cnn}.
 
-\paragraph{Ethical considerations.} \todo{Dual use: attack code can help evade moderation; we use
-public benchmarks and black-box attacks already published; robustness evaluation should be part of
-deployment; environmental cost of the GPU hours; use of AI coding assistants in this project.}
+\textbf{Ethical considerations.} Attack code is dual-use: it can help evade moderation or spam filters.
+We only use public data and models, implement attacks already described in the literature, and present
+them together with defenses and an analysis of their limits. Robustness evaluations can also create
+false confidence: a model robust to our attacks is not robust to all attacks, so a deployed system
+should be monitored with diverse and up-to-date attacks. Finally, SST-2 reviews come from a specific
+population of writers; spelling variation from non-native writers or dialects should not be treated as
+adversarial, and a model that is fragile to typos may treat these users unfairly.
 
 % -------------------------------------------------------------------------------------
 \section{Conclusion and Future Work}
-\todo{3--4 sentences of conclusion. Future work: certified defenses \citep{jia2019certified},
-spelling-correction front end \citep{pruthi2019misspellings}, larger models, other tasks.}
+We benchmarked five text classifiers against character-, word- and sentence-level attacks on SST-2.
+Pre-trained transformers are more accurate and more robust to synonyms, but every model collapses
+under typos, and the transformers collapse the most. Augmentation and adversarial training give modest,
+attack-specific gains. A manual analysis of 201 errors shows that half of the successful attacks are
+not valid and that clean errors concentrate on negation, contrast and sarcasm. Future work: certified
+training with interval bound propagation \citep{jia2019certified,huang2019ibp}; a spelling-correction
+front end against typos \citep{pruthi2019misspellings}; masked-language-model attacks such as BAE
+\citep{garg2020bae} and stronger paraphrasers \citep{iyyer2018scpn}; adversarial training at a larger
+scale with several attacks; and other datasets (IMDB, AG News, MNLI) to test whether the conclusions
+hold beyond short sentences.
+
+\paragraph{Use of AI assistance.} In line with the course rules, an AI coding assistant (Claude) was used
+to help write and debug code, to produce a first pass of the error labels, and to draft parts of this
+report. All experiments were run by the author, every label was reviewed by the author, and the author
+checked the results and the analysis reported here.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
 
+% -------------------------------------------------------------------------------------
 \appendix
 \section{Reproducibility}
-\todo{Commands to reproduce every table (see README), versions in requirements.txt, seeds.}
+\begin{small}
+\begin{verbatim}
+git clone https://github.com/AmineBenbachir/nlp-adversarial-robustness
+cd nlp-adversarial-robustness
+pip install -r requirements.txt -r requirements-attack.txt
+python -m src.experiments --sweep           # Table 2 (hyper-parameter search on dev)
+python -m src.experiments                   # all runs and evaluations (resumable)
+python -m src.experiments --transfer        # Table 5 (transfer matrix)
+python -m src.experiments --aggregate-only  # results/summary.csv and per_seed.csv
+jupyter nbconvert --to notebook --execute notebooks/analysis.ipynb  # tables and figures
+python app.py                               # Gradio demo (Docker: see README)
+\end{verbatim}
+\end{small}
+Seeds 42, 43 and 44 fix data splits, initialization, augmentation and attack randomness. Package
+versions are pinned in \texttt{requirements.txt}, and \texttt{notebooks/01\_run\_on\_colab.ipynb} runs
+the whole plan on a free Colab GPU.
 
 \end{document}
